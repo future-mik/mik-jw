@@ -1,0 +1,19 @@
+{
+  "name": "GJW+MIK",
+  "short_name": "GJW+MIK",
+  "description": "A private digital world for two.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050807",
+  "theme_color": "#050807",
+  "icons": [
+    {
+      "src": "./mik%2Bjw.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
