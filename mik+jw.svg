@@ -1,0 +1,19 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>GJW+MIK</title>
+  <rect width="512" height="512" rx="90" fill="#050807"/>
+  <g fill="none" stroke="#42ed75" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M110 185 Q110 105 185 105 Q260 105 260 185"/>
+    <path d="M252 185 Q252 105 327 105 Q402 105 402 185"/>
+    <path d="M135 220 Q135 165 185 165 Q235 165 235 220"/>
+    <path d="M277 220 Q277 165 327 165 Q377 165 377 220"/>
+    <path d="M110 220 Q110 275 185 275 Q260 275 260 220"/>
+    <path d="M252 220 Q252 275 327 275 Q402 275 402 220"/>
+    <path d="M95 300 L417 300 L390 390 L122 390 Z"/>
+    <path d="M70 410 L442 410"/>
+    <path d="M220 345 L292 345"/>
+  </g>
+  <rect x="205" y="315" width="102" height="48" rx="5" fill="#42ed75"/>
+  <path d="M226 339 L244 339 M254 339 L272 339 M282 339 L290 339" stroke="#050807" stroke-width="7" stroke-linecap="square"/>
+  <text x="256" y="465" fill="#42ed75" font-family="monospace" font-size="27" font-weight="bold" text-anchor="middle">GJW+MIK</text>
+</svg>
