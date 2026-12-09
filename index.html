@@ -97,7 +97,18 @@ button.secondary{background:#18251b;color:var(--green);border:1px solid #31543a;
 </div>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged(auth,user=>{
+if(user){
+document.getElementById("entry").classList.add("hidden");
+document.getElementById("world").classList.remove("hidden");
+document.getElementById("identity").textContent="Authenticated private account";
+loadMessages();
+}else{
+if(unsubscribe)unsubscribe();
+document.getElementById("world").classList.add("hidden");
+document.getElementById("entry").classList.remove("hidden");
+}
+});
 import {getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const firebaseConfig={
