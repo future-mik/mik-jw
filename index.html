@@ -55,7 +55,7 @@ button.secondary{background:#18251b;color:var(--green);border:1px solid #31543a;
 <section id="entry">
 <div class="logo">
 <h1>GJW+MIK</h1>
-<p>MINECRAFT DESIGNING</p>
+<p>✦ JUST US ✦</p>
 <div style="color:var(--green);margin-top:20px">✦ A PRIVATE WORLD FOR TWO ✦</div>
 </div>
 <div class="panel" id="birthPanel">
@@ -69,11 +69,9 @@ button.secondary{background:#18251b;color:var(--green);border:1px solid #31543a;
 <button class="primary" onclick="nextPin()">CONTINUE</button>
 </div>
 <div class="panel hidden" id="loginPanel">
-<label>Private account login</label>
-<input id="email" type="email" placeholder="Private account email">
-<input id="password" type="password" placeholder="Account password">
+<label>Private access</label>
+<p class="small">Your identity is verified privately.</p>
 <button class="primary" onclick="login()">ENTER WORLD</button>
-<p class="small">Only the two authorized accounts should be created and admitted to this private space.</p>
 <p id="error" style="color:#ff7777;font-size:12px"></p>
 </div>
 </section>
@@ -135,26 +133,26 @@ document.getElementById("pinPanel").classList.add("hidden");
 document.getElementById("loginPanel").classList.remove("hidden");
 };
 window.login=async()=>{
-const email=document.getElementById("email").value.trim();
-const password=document.getElementById("password").value;
+const year=sessionStorage.getItem("entryYear");
+const pin=sessionStorage.getItem("pendingRoomPin");
 const error=document.getElementById("error");
+if(!year||!pin){error.textContent="Access unavailable.";return;}
+const password=year+pin;
+const accounts=[
+"person1@mik-jw.firebaseapp.com",
+"person2@mik-jw.firebaseapp.com"
+];
+error.textContent="";
+for(const email of accounts){
 try{
-if(!email||!password)throw Error("Enter your account credentials.");
 await signInWithEmailAndPassword(auth,email,password);
 accessPassed=true;
-}catch(e){error.textContent="Access unavailable. Check your credentials and try again.";}
-};
-onAuthStateChanged(auth,user=>{
-if(user&&accessPassed){
-document.getElementById("entry").classList.add("hidden");
-document.getElementById("world").classList.remove("hidden");
-document.getElementById("identity").textContent="Authenticated private account";
-loadMessages();
-}else if(!user){
-document.getElementById("world").classList.add("hidden");
-document.getElementById("entry").classList.remove("hidden");
+sessionStorage.removeItem("pendingRoomPin");
+return;
+}catch(e){}
 }
-});
+error.textContent="Access unavailable. Please try again.";
+};
 function loadMessages(){
 if(unsubscribe)unsubscribe();
 const q=query(collection(db,"privateRooms",ROOM_ID,"messages"),orderBy("createdAt","asc"));
