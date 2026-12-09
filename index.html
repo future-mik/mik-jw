@@ -1,0 +1,213 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050807">
+<title>GJW+MIK</title>
+<link rel="icon" type="image/svg+xml" href="mik%2Bjw.svg">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap');
+:root{--green:#42ed75;--bg:#050807;--panel:#101813;--muted:#91a397}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#e9f5eb;font-family:'Share Tech Mono',monospace;min-height:100vh}
+button,input{font:inherit}
+button{cursor:pointer}
+#app{max-width:850px;margin:auto;min-height:100vh;padding:24px 18px}
+.logo{text-align:center;padding:50px 0 35px}
+.logo h1{font-family:'Press Start 2P',monospace;font-size:clamp(20px,5vw,35px);color:var(--green);line-height:1.7}
+.logo p{color:var(--muted);letter-spacing:4px;font-size:11px}
+.panel{background:var(--panel);border:1px solid #23432c;border-radius:10px;padding:24px;margin:15px 0}
+input{width:100%;padding:16px;background:#080d09;border:1px solid #31543a;color:white;border-radius:5px;outline:none;margin:8px 0 17px}
+input:focus{border-color:var(--green)}
+button.primary{background:var(--green);color:#041008;border:0;padding:15px;width:100%;font-weight:bold;border-radius:5px}
+button.secondary{background:#18251b;color:var(--green);border:1px solid #31543a;padding:12px;border-radius:5px}
+.hidden{display:none!important}
+.small{color:var(--muted);font-size:12px;line-height:1.8}
+#menu{position:fixed;top:0;left:0;bottom:0;width:270px;background:#0b130e;border-right:1px solid #31543a;padding:25px;z-index:10;transform:translateX(-105%);transition:.2s}
+#menu.open{transform:translateX(0)}
+.menuitem{display:block;width:100%;text-align:left;margin:12px 0;background:#132019;color:var(--green);border:1px solid #294331;padding:14px;border-radius:5px}
+#top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #23432c;padding:10px 0}
+#top strong{color:var(--green);font-family:'Press Start 2P';font-size:12px}
+#messages{height:55vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:15px 0}
+.msg{max-width:82%;padding:12px;background:#14251a;border:1px solid #294b32;border-radius:8px;align-self:flex-start;overflow-wrap:anywhere}
+.msg.mine{align-self:flex-end;background:#173923}
+.msg small{display:block;color:#9db6a2;font-size:10px;margin-top:7px}
+#sendrow{display:flex;gap:8px}
+#sendrow input{margin:0}
+#sendrow button{width:65px}
+#status{color:var(--muted);font-size:12px}
+@media(max-width:500px){#app{padding:14px}.logo{padding:35px 0 20px}.panel{padding:17px}#messages{height:53vh}}
+</style>
+</head>
+<body>
+<div id="menu">
+<button class="secondary" onclick="toggleMenu()">✕ Close</button>
+<h3 style="color:var(--green)">GJW+MIK</h3>
+<button class="menuitem" onclick="showHome()">⌂ Home</button>
+<button class="menuitem" onclick="showChat()">▤ Messages</button>
+<button class="menuitem" onclick="alert('Calling arrives in a later batch.')">☎ Calls</button>
+<button class="menuitem" onclick="alert('Settings arrive in a later batch.')">⚙ Settings</button>
+<button class="menuitem" onclick="logout()">↪ Logout</button>
+</div>
+<div id="app">
+<section id="entry">
+<div class="logo">
+<h1>GJW+MIK</h1>
+<p>MINECRAFT DESIGNING</p>
+<div style="color:var(--green);margin-top:20px">✦ A PRIVATE WORLD FOR TWO ✦</div>
+</div>
+<div class="panel" id="birthPanel">
+<label>When were you Born?</label>
+<input id="birth" type="number" placeholder="Enter birth year" min="1900" max="2100">
+<button class="primary" onclick="nextBirth()">CONTINUE</button>
+</div>
+<div class="panel hidden" id="pinPanel">
+<label>What is My Private Access PIN?</label>
+<input id="roomPin" type="password" placeholder="Enter private access PIN">
+<button class="primary" onclick="nextPin()">CONTINUE</button>
+</div>
+<div class="panel hidden" id="loginPanel">
+<label>Private account login</label>
+<input id="email" type="email" placeholder="Private account email">
+<input id="password" type="password" placeholder="Account password">
+<button class="primary" onclick="login()">ENTER WORLD</button>
+<p class="small">Only the two authorized accounts should be created and admitted to this private space.</p>
+<p id="error" style="color:#ff7777;font-size:12px"></p>
+</div>
+</section>
+<section id="world" class="hidden">
+<div id="top">
+<button class="secondary" onclick="toggleMenu()">☰</button>
+<strong>GJW+MIK</strong>
+<span style="color:var(--green)">● PRIVATE</span>
+</div>
+<div class="panel">
+<h3 style="color:var(--green)">Your private world</h3>
+<p class="small" id="identity"></p>
+<p id="status">Connecting...</p>
+</div>
+<div class="panel">
+<div id="messages"></div>
+<div id="sendrow">
+<input id="message" placeholder="Write something..." maxlength="4000">
+<button class="primary" onclick="sendMessage()">➤</button>
+</div>
+</div>
+</section>
+</div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig={
+apiKey:"AIzaSyAu75dP3W4y0n2TtnslkHF9XC7keum8Q5E",
+authDomain:"mik-jw.firebaseapp.com",
+projectId:"mik-jw",
+storageBucket:"mik-jw.firebasestorage.app",
+messagingSenderId:"1055951292171",
+appId:"1:1055951292171:web:125629d574c2e2f2ee440e"
+};
+
+const app=initializeApp(firebaseConfig);
+const auth=getAuth(app);
+const db=getFirestore(app);
+let unsubscribe=null;
+let accessPassed=false;
+const ROOM_ID="gjw-mik-private";
+
+window.nextBirth=()=>{
+const year=Number(document.getElementById("birth").value);
+if(!Number.isInteger(year)||year<1900||year>new Date().getFullYear()){
+alert("Please enter a valid birth year.");return;
+}
+sessionStorage.setItem("entryYear",String(year));
+document.getElementById("birthPanel").classList.add("hidden");
+document.getElementById("pinPanel").classList.remove("hidden");
+};
+window.nextPin=()=>{
+const pin=document.getElementById("roomPin").value;
+if(pin.length<6){alert("Enter your private access PIN.");return;}
+sessionStorage.setItem("pendingRoomPin",pin);
+document.getElementById("pinPanel").classList.add("hidden");
+document.getElementById("loginPanel").classList.remove("hidden");
+};
+window.login=async()=>{
+const email=document.getElementById("email").value.trim();
+const password=document.getElementById("password").value;
+const error=document.getElementById("error");
+try{
+if(!email||!password)throw Error("Enter your account credentials.");
+await signInWithEmailAndPassword(auth,email,password);
+accessPassed=true;
+}catch(e){error.textContent="Access unavailable. Check your credentials and try again.";}
+};
+onAuthStateChanged(auth,user=>{
+if(user&&accessPassed){
+document.getElementById("entry").classList.add("hidden");
+document.getElementById("world").classList.remove("hidden");
+document.getElementById("identity").textContent="Authenticated private account";
+loadMessages();
+}else if(!user){
+document.getElementById("world").classList.add("hidden");
+document.getElementById("entry").classList.remove("hidden");
+}
+});
+function loadMessages(){
+if(unsubscribe)unsubscribe();
+const q=query(collection(db,"privateRooms",ROOM_ID,"messages"),orderBy("createdAt","asc"));
+unsubscribe=onSnapshot(q,snapshot=>{
+const area=document.getElementById("messages");
+area.innerHTML="";
+snapshot.forEach(d=>{
+const m=d.data();
+const el=document.createElement("div");
+el.className="msg"+(m.uid===auth.currentUser.uid?" mine":"");
+const body=document.createElement("span");
+body.textContent=m.text||"";
+const time=document.createElement("small");
+time.textContent=m.createdAt?.toDate?.().toLocaleString()||"Sending...";
+el.append(body,time);
+area.appendChild(el);
+});
+area.scrollTop=area.scrollHeight;
+document.getElementById("status").textContent="Connected to live messages";
+},error=>{
+document.getElementById("status").textContent="Private room unavailable. Check room permissions.";
+});
+}
+window.sendMessage=async()=>{
+const input=document.getElementById("message");
+const value=input.value.trim();
+if(!value||!auth.currentUser)return;
+input.disabled=true;
+try{
+await addDoc(collection(db,"privateRooms",ROOM_ID,"messages"),{
+text:value,uid:auth.currentUser.uid,createdAt:serverTimestamp()
+});
+input.value="";
+}catch(e){alert("Message could not be sent. Check room permissions.");}
+finally{input.disabled=false;}
+};
+document.getElementById("message").addEventListener("keydown",e=>{
+if(e.key==="Enter")window.sendMessage();
+});
+window.toggleMenu=()=>document.getElementById("menu").classList.toggle("open");
+window.showHome=()=>{document.getElementById("menu").classList.remove("open");};
+window.showChat=()=>{document.getElementById("menu").classList.remove("open");document.getElementById("messages").scrollIntoView({behavior:"smooth"});};
+window.logout=async()=>{
+if(!confirm("Confirm logout from GJW+MIK?"))return;
+if(!confirm("Confirm again to leave your private world?"))return;
+if(unsubscribe)unsubscribe();
+accessPassed=false;
+sessionStorage.clear();
+document.getElementById("roomPin").value="";
+document.getElementById("password").value="";
+await signOut(auth);
+location.reload();
+};
+</script>
+</body>
+</html>
