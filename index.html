@@ -1,220 +1,276 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#050807">
+<meta name="description" content="GJW+MIK — a private digital world for two.">
 <title>GJW+MIK</title>
-<link rel="icon" type="image/svg+xml" href="mik%2Bjw.svg">
+<link rel="icon" type="image/svg+xml" href="./mik%2Bjw.svg">
+<link rel="manifest" href="./manifest.json">
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&display=swap');
-:root{--green:#42ed75;--bg:#050807;--panel:#101813;--muted:#91a397}
+:root{--green:#42ed75;--bg:#050807;--panel:#101813;--muted:#91a397;--line:#23432c;--danger:#ff7777}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:#e9f5eb;font-family:'Share Tech Mono',monospace;min-height:100vh}
-button,input{font:inherit}
+button,input,select{font:inherit}
 button{cursor:pointer}
-#app{max-width:850px;margin:auto;min-height:100vh;padding:24px 18px}
-.logo{text-align:center;padding:50px 0 35px}
-.logo h1{font-family:'Press Start 2P',monospace;font-size:clamp(20px,5vw,35px);color:var(--green);line-height:1.7}
+button:disabled{opacity:.45;cursor:not-allowed}
+#app{max-width:900px;margin:auto;min-height:100vh;padding:14px 16px calc(18px + env(safe-area-inset-bottom))}
+.logo{text-align:center;padding:36px 0 22px}
+.logo h1{font-family:'Press Start 2P',monospace;font-size:clamp(20px,5vw,35px);color:var(--green);line-height:1.7;margin:0}
 .logo p{color:var(--muted);letter-spacing:4px;font-size:11px}
-.panel{background:var(--panel);border:1px solid #23432c;border-radius:10px;padding:24px;margin:15px 0}
-input{width:100%;padding:16px;background:#080d09;border:1px solid #31543a;color:white;border-radius:5px;outline:none;margin:8px 0 17px}
-input:focus{border-color:var(--green)}
-button.primary{background:var(--green);color:#041008;border:0;padding:15px;width:100%;font-weight:bold;border-radius:5px}
-button.secondary{background:#18251b;color:var(--green);border:1px solid #31543a;padding:12px;border-radius:5px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px;margin:12px 0}
+input,select{width:100%;padding:14px;background:#080d09;border:1px solid #31543a;color:white;border-radius:7px;outline:none;margin:7px 0 12px;min-width:0}
+input:focus,select:focus{border-color:var(--green)}
+button.primary{background:var(--green);color:#041008;border:0;padding:14px 16px;font-weight:bold;border-radius:7px}
+button.secondary,.toolbtn{background:#18251b;color:var(--green);border:1px solid #31543a;padding:11px 13px;border-radius:7px}
+button.full{width:100%}
+.small{color:var(--muted);font-size:12px;line-height:1.7}
 .hidden{display:none!important}
-.small{color:var(--muted);font-size:12px;line-height:1.8}
-#menu{position:fixed;top:0;left:0;bottom:0;width:270px;background:#0b130e;border-right:1px solid #31543a;padding:25px;z-index:10;transform:translateX(-105%);transition:.2s}
+#entry{max-width:520px;margin:auto}
+#menu{position:fixed;inset:0 auto 0 0;width:min(290px,86vw);background:#0b130e;border-right:1px solid #31543a;padding:20px;z-index:20;transform:translateX(-105%);transition:.2s;box-shadow:15px 0 40px #0008}
 #menu.open{transform:translateX(0)}
-.menuitem{display:block;width:100%;text-align:left;margin:12px 0;background:#132019;color:var(--green);border:1px solid #294331;padding:14px;border-radius:5px}
-#top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #23432c;padding:10px 0}
+.menuitem{display:block;width:100%;text-align:left;margin:10px 0;background:#132019;color:var(--green);border:1px solid #294331;padding:14px;border-radius:7px}
+#top{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:8px 0 13px;position:sticky;top:0;background:var(--bg);z-index:5}
 #top strong{color:var(--green);font-family:'Press Start 2P';font-size:12px}
-#messages{height:55vh;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:15px 0}
-.msg{max-width:82%;padding:12px;background:#14251a;border:1px solid #294b32;border-radius:8px;align-self:flex-start;overflow-wrap:anywhere}
+#connection{font-size:11px;color:var(--muted);text-align:right}
+#chatPanel{padding:12px}
+#messages{height:min(57vh,650px);min-height:300px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:10px 3px;scroll-behavior:smooth}
+.msg{max-width:88%;padding:11px;background:#14251a;border:1px solid #294b32;border-radius:10px;align-self:flex-start;overflow-wrap:anywhere;min-width:90px}
 .msg.mine{align-self:flex-end;background:#173923}
+.msg .body{white-space:pre-wrap;line-height:1.5}
 .msg small{display:block;color:#9db6a2;font-size:10px;margin-top:7px}
-#sendrow{display:flex;gap:8px}
-#sendrow input{margin:0}
-#sendrow button{width:65px}
+.msg .meta{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.msg .reply{font-size:11px;color:#b6d6bf;border-left:2px solid var(--green);padding-left:7px;margin-bottom:7px}
+.msg img,.msg video{display:block;max-width:min(100%,360px);max-height:360px;border-radius:7px;margin-top:7px}
+.msg audio{max-width:100%;margin-top:7px}
+#composer{border-top:1px solid var(--line);padding-top:12px}
+#replyBar{font-size:12px;color:#b6d6bf;padding:7px 9px;border-left:2px solid var(--green);margin-bottom:8px}
+#sendrow{display:flex;gap:7px;align-items:center}
+#message{margin:0;flex:1}
+#sendrow button{flex:0 0 auto}
+#tools{display:flex;gap:7px;flex-wrap:wrap;margin-top:9px;align-items:center}
+#tools select{width:auto;flex:1;min-width:130px;margin:0;padding:10px}
+#typing{height:18px;color:var(--muted);font-size:11px;padding:2px 5px}
+#search{margin:0 0 8px}
 #status{color:var(--muted);font-size:12px}
-@media(max-width:500px){#app{padding:14px}.logo{padding:35px 0 20px}.panel{padding:17px}#messages{height:53vh}}
+#toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#14251a;border:1px solid #42ed75;color:#e9f5eb;padding:11px 15px;border-radius:8px;z-index:50;max-width:90vw;text-align:center;box-shadow:0 8px 30px #0008}
+#progress{height:4px;background:#1d2a20;border-radius:5px;overflow:hidden;margin-top:8px}
+#progress>span{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
+#settings{position:fixed;inset:0;background:#000b;z-index:30;display:grid;place-items:center;padding:16px}
+#settings .panel{width:min(480px,100%);margin:0}
+.media-expiry{font-size:10px;color:#c1d9c6}
+@media(max-width:560px){
+ #app{padding:10px 10px calc(14px + env(safe-area-inset-bottom))}
+ .logo{padding:26px 0 16px}
+ .panel{padding:14px;margin:9px 0}
+ #messages{height:54vh;min-height:260px}
+ .msg{max-width:92%}
+ #top strong{font-size:10px}
+ #sendrow .primary{padding:13px}
+}
 </style>
 </head>
 <body>
-<div id="menu">
+<aside id="menu">
 <button class="secondary" onclick="toggleMenu()">✕ Close</button>
 <h3 style="color:var(--green)">GJW+MIK</h3>
-<button class="menuitem" onclick="showHome()">⌂ Home</button>
-<button class="menuitem" onclick="showChat()">▤ Messages</button>
-<button class="menuitem" onclick="alert('Calling arrives in a later batch.')">☎ Calls</button>
-<button class="menuitem" onclick="alert('Settings arrive in a later batch.')">⚙ Settings</button>
+<button class="menuitem" onclick="closeMenu()">⌂ Home / Chat</button>
+<button class="menuitem" onclick="focusComposer()">✎ New message</button>
+<button class="menuitem" onclick="openSettings()">⚙ Privacy & notifications</button>
+<button class="menuitem" onclick="installApp()">＋ Install app</button>
 <button class="menuitem" onclick="logout()">↪ Logout</button>
-</div>
+<p class="small">A private space for two authorised accounts.</p>
+</aside>
+
 <div id="app">
 <section id="entry">
-<div class="logo">
-<h1>GJW+MIK</h1>
-<p>✦ JUST US ✦</p>
-<div style="color:var(--green);margin-top:20px">✦ A PRIVATE WORLD FOR TWO ✦</div>
-</div>
-<div class="panel" id="birthPanel">
-<label>When were you Born?</label>
-<input id="birth" type="number" placeholder="Enter birth year" min="1900" max="2100">
-<button class="primary" onclick="nextBirth()">CONTINUE</button>
-</div>
-<div class="panel hidden" id="pinPanel">
-<label>What is My Private Access PIN?</label>
-<input id="roomPin" type="password" placeholder="Enter private access PIN">
-<button class="primary" onclick="nextPin()">CONTINUE</button>
-</div>
-<div class="panel hidden" id="loginPanel">
-<label>Private access</label>
-<p class="small">Your identity is verified privately.</p>
-<button class="primary" onclick="login()">ENTER WORLD</button>
-<p id="error" style="color:#ff7777;font-size:12px"></p>
-</div>
+ <div class="logo">
+  <h1>GJW+MIK</h1>
+  <p>✦ JUST US ✦</p>
+  <div style="color:var(--green);margin-top:18px">✦ A PRIVATE WORLD FOR TWO ✦</div>
+ </div>
+ <div class="panel" id="birthPanel">
+  <label for="birth">When were you born?</label>
+  <input id="birth" type="number" inputmode="numeric" placeholder="Enter birth year" min="1900" max="2100">
+  <button class="primary full" onclick="nextBirth()">CONTINUE</button>
+ </div>
+ <div class="panel hidden" id="pinPanel">
+  <label for="roomPin">Your private access PIN</label>
+  <input id="roomPin" type="password" inputmode="numeric" autocomplete="off" placeholder="Enter private PIN">
+  <button class="primary full" onclick="nextPin()">CONTINUE</button>
+ </div>
+ <div class="panel hidden" id="loginPanel">
+  <label>Private access</label>
+  <p class="small">Your identity is checked privately.</p>
+  <button class="primary full" onclick="login()">ENTER WORLD</button>
+  <p id="error" style="color:var(--danger);font-size:12px"></p>
+ </div>
+ <p class="small" style="text-align:center">Never use a banking PIN. Use your unique private access PIN.</p>
 </section>
+
 <section id="world" class="hidden">
-<div id="top">
-<button class="secondary" onclick="toggleMenu()">☰</button>
-<strong>GJW+MIK</strong>
-<span style="color:var(--green)">● PRIVATE</span>
-</div>
-<div class="panel">
-<h3 style="color:var(--green)">Your private world</h3>
-<p class="small" id="identity"></p>
-<p id="status">Connecting...</p>
-</div>
-<div class="panel">
-<div id="messages"></div>
-<div id="sendrow">
-<input id="message" placeholder="Write something..." maxlength="4000">
-<button class="primary" onclick="sendMessage()">➤</button>
-</div>
-</div>
+ <header id="top">
+  <button class="secondary" onclick="toggleMenu()" aria-label="Open menu">☰</button>
+  <strong>GJW+MIK</strong>
+  <div id="connection">● CONNECTING</div>
+ </header>
+ <div class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+   <b style="color:var(--green)">Your private conversation</b>
+   <button class="secondary" onclick="openSettings()">⚙</button>
+  </div>
+  <p class="small" id="identity">Authenticated private account</p>
+  <input id="search" type="search" placeholder="Search messages..." oninput="filterMessages()">
+  <div id="messages" aria-live="polite"></div>
+  <div id="typing"></div>
+  <div id="composer">
+   <div id="replyBar" class="hidden"></div>
+   <div id="sendrow">
+    <input id="message" placeholder="Write something..." maxlength="4000" autocomplete="off">
+    <button class="primary" onclick="sendMessage()" aria-label="Send message">➤</button>
+   </div>
+   <div id="tools">
+    <button class="toolbtn" onclick="document.getElementById('mediaInput').click()" aria-label="Attach photo or video">＋ Media</button>
+    <input id="mediaInput" type="file" accept="image/*,video/*" class="hidden">
+    <button class="toolbtn" id="recordBtn" onclick="toggleRecording()">🎙 Voice</button>
+    <select id="expiry" aria-label="Media expiry">
+     <option value="24">Disappear after 24 hours</option>
+     <option value="48">Disappear after 48 hours</option>
+    </select>
+   </div>
+   <div id="uploadStatus" class="small"></div>
+   <div id="progress" class="hidden"><span></span></div>
+  </div>
+ </div>
+ <p id="status" class="small">Messages are private to the two authorised accounts.</p>
 </section>
 </div>
+
+<div id="settings" class="hidden">
+ <div class="panel">
+  <div style="display:flex;justify-content:space-between;align-items:center">
+   <h3 style="color:var(--green);margin:0">Privacy & notifications</h3>
+   <button class="secondary" onclick="closeSettings()">✕</button>
+  </div>
+  <p class="small">Enable notifications on this device. On iPhone, add GJW+MIK to the Home Screen first, then enable notifications.</p>
+  <button class="primary full" onclick="enableNotifications()">ENABLE THIS DEVICE'S NOTIFICATIONS</button>
+  <p id="notificationStatus" class="small"></p>
+  <button class="secondary full" style="margin-top:8px" onclick="installApp()">INSTALL GJW+MIK</button>
+  <p class="small">Private notifications use a generic message preview. Expired media is blocked immediately and scheduled for deletion.</p>
+ </div>
+</div>
+<div id="toast" class="hidden"></div>
+
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,collection,addDoc,query,orderBy,onSnapshot,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,doc,setDoc,addDoc,query,orderBy,onSnapshot,serverTimestamp,Timestamp,updateDoc,arrayUnion} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getMessaging,isSupported,getToken,onMessage} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js";
 
 const firebaseConfig={
-apiKey:"AIzaSyAu75dP3W4y0n2TtnslkHF9XC7keum8Q5E",
-authDomain:"mik-jw.firebaseapp.com",
-projectId:"mik-jw",
-storageBucket:"mik-jw.firebasestorage.app",
-messagingSenderId:"1055951292171",
-appId:"1:1055951292171:web:125629d574c2e2f2ee440e"
+ apiKey:"AIzaSyAu75dP3W4y0n2TtnslkHF9XC7keum8Q5E",
+ authDomain:"mik-jw.firebaseapp.com",
+ projectId:"mik-jw",
+ storageBucket:"mik-jw.firebasestorage.app",
+ messagingSenderId:"1055951292171",
+ appId:"1:1055951292171:web:125629d574c2e2f2ee440e"
 };
-
-const app=initializeApp(firebaseConfig);
-const auth=getAuth(app);
-const db=getFirestore(app);
-let unsubscribe=null;
-let accessPassed=false;
+const WORKER_URL="https://REPLACE-WITH-YOUR-WORKER.workers.dev";
+const VAPID_PUBLIC_KEY="REPLACE_WITH_FIREBASE_WEB_PUSH_CERTIFICATE_KEY";
 const ROOM_ID="gjw-mik-private";
+const MEMBERS=["2OMOAYBKH7QzELdLxgiaol28WCl2","aNadPDJmDudfOl8juMe2TmelqG93"];
+const firebaseApp=initializeApp(firebaseConfig),auth=getAuth(firebaseApp),db=getFirestore(firebaseApp);
+let unsubscribe=null,typingUnsubscribe=null,messagesCache=[],replyTarget=null,recorder=null,recordedChunks=[],typingTimer=null,mediaUrls=[],foregroundMessagingReady=false;
+const $=id=>document.getElementById(id);
+const workerReady=()=>!WORKER_URL.includes("REPLACE-WITH");
+const vapidReady=()=>!VAPID_PUBLIC_KEY.includes("REPLACE_");
+const messagesRef=()=>collection(db,"privateRooms",ROOM_ID,"messages");
+const otherUid=()=>MEMBERS.find(uid=>uid!==auth.currentUser?.uid);
+function toast(text){$("toast").textContent=text;$("toast").classList.remove("hidden");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("toast").classList.add("hidden"),3200);}
+async function idToken(){if(!auth.currentUser)throw Error("Please sign in again.");return auth.currentUser.getIdToken();}
+async function workerFetch(path,options={}){if(!workerReady())throw Error("Cloudflare Worker has not been configured yet.");const token=await idToken();return fetch(WORKER_URL+path,{...options,headers:{...(options.headers||{}),Authorization:"Bearer "+token}});}
+function showWorld(){ $("entry").classList.add("hidden");$("world").classList.remove("hidden");$("identity").textContent="Authenticated private account"; }
+function showEntry(){ $("world").classList.add("hidden");$("entry").classList.remove("hidden"); }
 onAuthStateChanged(auth,user=>{
-if(user){
-document.getElementById("entry").classList.add("hidden");
-document.getElementById("world").classList.remove("hidden");
-document.getElementById("identity").textContent="Authenticated private account";
-loadMessages();
-}else{
-if(unsubscribe)unsubscribe();
-document.getElementById("world").classList.add("hidden");
-document.getElementById("entry").classList.remove("hidden");
-}
+ if(user&&MEMBERS.includes(user.uid)){showWorld();loadMessages();registerServiceWorkers().catch(()=>{});}
+ else{if(unsubscribe)unsubscribe();if(typingUnsubscribe)typingUnsubscribe();showEntry();}
 });
-window.nextBirth=()=>{
-const year=Number(document.getElementById("birth").value);
-if(!Number.isInteger(year)||year<1900||year>new Date().getFullYear()){
-alert("Please enter a valid birth year.");return;
-}
-sessionStorage.setItem("entryYear",String(year));
-document.getElementById("birthPanel").classList.add("hidden");
-document.getElementById("pinPanel").classList.remove("hidden");
-};
-window.nextPin=()=>{
-const pin=document.getElementById("roomPin").value;
-if(pin.length<6){alert("Enter your private access PIN.");return;}
-sessionStorage.setItem("pendingRoomPin",pin);
-document.getElementById("pinPanel").classList.add("hidden");
-document.getElementById("loginPanel").classList.remove("hidden");
-};
-window.login=async()=>{
-const year=sessionStorage.getItem("entryYear");
-const pin=sessionStorage.getItem("pendingRoomPin");
-const error=document.getElementById("error");
-if(!year||!pin){error.textContent="Access unavailable.";return;}
-const password=year+pin;
-const accounts=[
-"person1@mik-jw.firebaseapp.com",
-"person2@mik-jw.firebaseapp.com"
-];
-error.textContent="";
-for(const email of accounts){
-try{
-await signInWithEmailAndPassword(auth,email,password);
-accessPassed=true;
-sessionStorage.removeItem("pendingRoomPin");
-return;
-}catch(e){}
-}
-error.textContent="Access unavailable. Please try again.";
-};
+window.nextBirth=()=>{const year=Number($("birth").value);if(!Number.isInteger(year)||year<1900||year>new Date().getFullYear()){toast("Enter a valid birth year.");return;}sessionStorage.setItem("entryYear",String(year));$("birthPanel").classList.add("hidden");$("pinPanel").classList.remove("hidden");};
+window.nextPin=()=>{const pin=$("roomPin").value;if(!/^\d{6,}$/.test(pin)){toast("Enter your private PIN (at least 6 digits).");return;}sessionStorage.setItem("pendingRoomPin",pin);$("pinPanel").classList.add("hidden");$("loginPanel").classList.remove("hidden");};
+window.login=async()=>{const year=sessionStorage.getItem("entryYear"),pin=sessionStorage.getItem("pendingRoomPin");if(!year||!pin){$("error").textContent="Access unavailable.";return;}const password=year+pin;const accounts=["person1@mik-jw.firebaseapp.com","person2@mik-jw.firebaseapp.com"];$("error").textContent="";for(const email of accounts){try{const credential=await signInWithEmailAndPassword(auth,email,password);if(!MEMBERS.includes(credential.user.uid)){await signOut(auth);throw Error("Account not authorised.");}sessionStorage.removeItem("pendingRoomPin");$("roomPin").value="";return;}catch(e){}}$("error").textContent="Access unavailable. Check your private details and try again.";};
+async function registerServiceWorkers(){if(!("serviceWorker"in navigator))return;await navigator.serviceWorker.register("./service-worker.js");await navigator.serviceWorker.register("./firebase-messaging-sw.js");await initForegroundMessaging();}
+async function initForegroundMessaging(){if(foregroundMessagingReady||!auth.currentUser||!("Notification"in window)||Notification.permission!=="granted"||!vapidReady())return;try{if(!(await isSupported()))return;const messaging=await getMessaging(firebaseApp);onMessage(messaging,payload=>{const title=payload.notification?.title||"GJW+MIK",body=payload.notification?.body||"You have a new message.";if(document.visibilityState==="visible")toast(body);else new Notification(title,{body,icon:"./mik%2Bjw.svg",tag:"gjw-mik-message"});});foregroundMessagingReady=true;}catch(e){console.warn("Foreground push setup failed",e);}}
 function loadMessages(){
-if(unsubscribe)unsubscribe();
-const q=query(collection(db,"privateRooms",ROOM_ID,"messages"),orderBy("createdAt","asc"));
-unsubscribe=onSnapshot(q,snapshot=>{
-const area=document.getElementById("messages");
-area.innerHTML="";
-snapshot.forEach(d=>{
-const m=d.data();
-const el=document.createElement("div");
-el.className="msg"+(m.uid===auth.currentUser.uid?" mine":"");
-const body=document.createElement("span");
-body.textContent=m.text||"";
-const time=document.createElement("small");
-time.textContent=m.createdAt?.toDate?.().toLocaleString()||"Sending...";
-el.append(body,time);
-area.appendChild(el);
-});
-area.scrollTop=area.scrollHeight;
-document.getElementById("status").textContent="Connected to live messages";
-},error=>{
-document.getElementById("status").textContent="Private room unavailable. Check room permissions.";
-});
+ if(unsubscribe)unsubscribe();
+ const q=query(messagesRef(),orderBy("createdAt","asc"));
+ unsubscribe=onSnapshot(q,snap=>{
+  messagesCache=[];snap.forEach(d=>messagesCache.push({id:d.id,...d.data()}));
+  renderMessages();$("connection").textContent="● LIVE";$("connection").style.color="var(--green)";
+  const unread=messagesCache.filter(m=>m.uid!==auth.currentUser.uid&&!(m.readBy||[]).includes(auth.currentUser.uid));
+  unread.forEach(m=>updateDoc(doc(db,"privateRooms",ROOM_ID,"messages",m.id),{readBy:arrayUnion(auth.currentUser.uid)}).catch(()=>{}));
+ },err=>{$("connection").textContent="● CONNECTION ERROR";$("status").textContent="Could not load messages. Check Firestore rules and connection.";});
+ listenTyping();
 }
-window.sendMessage=async()=>{
-const input=document.getElementById("message");
-const value=input.value.trim();
-if(!value||!auth.currentUser)return;
-input.disabled=true;
-try{
-await addDoc(collection(db,"privateRooms",ROOM_ID,"messages"),{
-text:value,uid:auth.currentUser.uid,createdAt:serverTimestamp()
-});
-input.value="";
-}catch(e){alert("Message could not be sent. Check room permissions.");}
-finally{input.disabled=false;}
+function listenTyping(){if(typingUnsubscribe)typingUnsubscribe();const uid=otherUid();if(!uid)return;typingUnsubscribe=onSnapshot(doc(db,"privateRooms",ROOM_ID,"typing",uid),s=>{$("typing").textContent=s.exists()&&s.data().typing?"The other person is typing…":"";});}
+function renderMessages(){
+ const area=$("messages"),search=$("search").value.trim().toLowerCase();area.innerHTML="";
+ messagesCache.filter(m=>!(m.expiresAt?.toDate&&m.expiresAt.toDate().getTime()<=Date.now())).filter(m=>!search||String(m.text||"").toLowerCase().includes(search)).forEach(m=>{
+  const el=document.createElement("article");el.className="msg"+(m.uid===auth.currentUser.uid?" mine":"");
+  if(m.replyTo){const rep=document.createElement("div");rep.className="reply";rep.textContent="↪ Reply to an earlier message";el.append(rep);}
+  if(m.type==="text"){const body=document.createElement("div");body.className="body";body.textContent=m.text||"";el.append(body);}
+  else{const placeholder=document.createElement("div");placeholder.className="small";placeholder.textContent=m.type==="image"?"Photo":m.type==="video"?"Video":"Voice note";el.append(placeholder);const media=document.createElement(m.type==="image"?"img":m.type==="video"?"video":"audio");if(m.type==="video")media.controls=true;if(m.type==="audio")media.controls=true;media.dataset.media=m.mediaId;media.dataset.loaded="0";media.style.display="none";el.append(media);const btn=document.createElement("button");btn.className="secondary";btn.textContent="Load "+(m.type==="image"?"photo":m.type==="video"?"video":"voice note");btn.onclick=()=>loadMedia(m,media,btn);el.append(btn);if(m.expiresAt?.toDate){const expiry=document.createElement("div");expiry.className="media-expiry";expiry.textContent="Expires "+m.expiresAt.toDate().toLocaleString();el.append(expiry);}}
+  const meta=document.createElement("div");meta.className="meta";const time=document.createElement("small");time.textContent=m.createdAt?.toDate?.().toLocaleString()||"Sending…";meta.append(time);
+  if(m.uid===auth.currentUser.uid){const read=document.createElement("small");read.textContent=(m.readBy||[]).includes(otherUid())?"✓✓ Read":"✓ Sent";meta.append(read);}
+  const reply=document.createElement("button");reply.className="secondary";reply.style.padding="4px 7px";reply.style.fontSize="10px";reply.textContent="Reply";reply.onclick=()=>setReply(m);meta.append(reply);el.append(meta);area.append(el);
+ });
+ area.scrollTop=area.scrollHeight;
+}
+async function loadMedia(message,element,button){
+ if(element.dataset.loaded==="1")return;
+ try{button.disabled=true;button.textContent="Loading…";const response=await workerFetch("/media/"+encodeURIComponent(message.mediaId));if(!response.ok)throw Error(response.status===410?"This media has expired.": "Media could not be loaded.");const blob=await response.blob();const url=URL.createObjectURL(blob);mediaUrls.push(url);element.src=url;element.style.display="block";element.dataset.loaded="1";button.classList.add("hidden");}
+ catch(e){button.disabled=false;button.textContent="Unavailable";toast(e.message);}
+}
+function setReply(m){replyTarget=m;$("replyBar").textContent="Replying to: "+(m.text||m.type||"media").slice(0,90);$("replyBar").classList.remove("hidden");$("message").focus();}
+function clearReply(){replyTarget=null;$("replyBar").classList.add("hidden");}
+async function notifyOther(messageId){if(!workerReady())return;try{await workerFetch("/notify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({messageId})});}catch(e){console.warn("Push notification could not be sent",e);}}
+window.sendMessage=async()=>{const input=$("message"),text=input.value.trim();if(!text||!auth.currentUser)return;input.disabled=true;try{const ref=doc(messagesRef());await setDoc(ref,{type:"text",text,uid:auth.currentUser.uid,createdAt:serverTimestamp(),readBy:[auth.currentUser.uid],...(replyTarget?{replyTo:replyTarget.id}:{})});input.value="";clearReply();await notifyOther(ref.id);}catch(e){toast("Message not sent. Check connection and Firestore rules.");console.error(e);}finally{input.disabled=false;input.focus();}};
+$("message").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();window.sendMessage();}});
+$("message").addEventListener("input",()=>{if(!auth.currentUser)return;setDoc(doc(db,"privateRooms",ROOM_ID,"typing",auth.currentUser.uid),{typing:true,updatedAt:serverTimestamp()},{merge:true}).catch(()=>{});clearTimeout(typingTimer);typingTimer=setTimeout(()=>setDoc(doc(db,"privateRooms",ROOM_ID,"typing",auth.currentUser.uid),{typing:false,updatedAt:serverTimestamp()},{merge:true}).catch(()=>{}),1400);});
+async function uploadBlob(file,type){
+ if(!auth.currentUser)throw Error("Sign in first.");
+ const messageRef=doc(messagesRef()),hours=Number($("expiry").value),form=new FormData();form.append("file",file,file.name||("voice-note."+((file.type||"audio/webm").includes("mp4")?"mp4":"webm")));form.append("messageId",messageRef.id);form.append("expiresHours",String(hours));
+ $("uploadStatus").textContent="Uploading…";$("progress").classList.remove("hidden");$("progress").firstElementChild.style.width="25%";
+ const response=await workerFetch("/media",{method:"POST",body:form});if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||"Upload failed.");}
+ const data=await response.json();$("progress").firstElementChild.style.width="75%";
+ await setDoc(messageRef,{type,uid:auth.currentUser.uid,mediaId:data.mediaId,mimeType:file.type||"application/octet-stream",size:file.size,expiresAt:Timestamp.fromDate(new Date(data.expiresAt)),createdAt:serverTimestamp(),readBy:[auth.currentUser.uid],...(replyTarget?{replyTo:replyTarget.id}:{})});
+ $("progress").firstElementChild.style.width="100%";$("uploadStatus").textContent="Sent. This media expires in "+hours+" hours.";setTimeout(()=>{$("progress").classList.add("hidden");$("progress").firstElementChild.style.width="0";$("uploadStatus").textContent="";},2200);clearReply();await notifyOther(messageRef.id);
+}
+$("mediaInput").addEventListener("change",async e=>{const file=e.target.files?.[0];if(!file)return;const type=file.type.startsWith("image/")?"image":file.type.startsWith("video/")?"video":null;if(!type){toast("Choose an image or video.");return;}try{await uploadBlob(file,type);}catch(err){toast(err.message);$("uploadStatus").textContent="";$("progress").classList.add("hidden");}finally{e.target.value="";}});
+window.toggleRecording=async()=>{if(recorder&&recorder.state==="recording"){recorder.stop();$("recordBtn").textContent="🎙 Voice";return;}try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});recordedChunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)recordedChunks.push(e.data);};recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(recordedChunks,{type:recorder.mimeType||"audio/webm"});if(blob.size){try{await uploadBlob(new File([blob],"voice-note.webm",{type:blob.type}),"audio");}catch(e){toast(e.message);}}};recorder.start();$("recordBtn").textContent="■ Stop recording";}catch(e){toast("Microphone unavailable or permission denied.");}};
+window.enableNotifications=async()=>{
+ const status=$("notificationStatus");
+ try{if(!("Notification"in window)){status.textContent="This browser does not support notifications.";return;}if(!vapidReady()){status.textContent="Add your Firebase Web Push certificate key to index.html first.";return;}if(!workerReady()){status.textContent="Deploy and configure the Cloudflare Worker first.";return;}
+ const permission=await Notification.requestPermission();if(permission!=="granted"){status.textContent="Notifications were not allowed on this device.";return;}
+ const supported=await isSupported();if(!supported){status.textContent="Firebase messaging is not supported by this browser.";return;}
+ const sw=await navigator.serviceWorker.register("./firebase-messaging-sw.js");const messaging=await getMessaging(firebaseApp);const token=await getToken(messaging,{vapidKey:VAPID_PUBLIC_KEY,serviceWorkerRegistration:sw});if(!token)throw Error("No notification token returned.");
+ await setDoc(doc(db,"privateRooms",ROOM_ID,"devices",auth.currentUser.uid),{tokens:arrayUnion(token),updatedAt:serverTimestamp()},{merge:true});
+ onMessage(messaging,payload=>{const title=payload.notification?.title||"GJW+MIK",body=payload.notification?.body||"You have a new message.";if(document.visibilityState==="visible")toast(body);else new Notification(title,{body,icon:"./mik%2Bjw.svg",tag:"gjw-mik-message"});});foregroundMessagingReady=true;
+ status.textContent="Notifications enabled for this device.";toast("Notifications enabled.");
+ }catch(e){status.textContent="Could not enable notifications: "+e.message;}
 };
-document.getElementById("message").addEventListener("keydown",e=>{
-if(e.key==="Enter")window.sendMessage();
-});
-window.toggleMenu=()=>document.getElementById("menu").classList.toggle("open");
-window.showHome=()=>{document.getElementById("menu").classList.remove("open");};
-window.showChat=()=>{document.getElementById("menu").classList.remove("open");document.getElementById("messages").scrollIntoView({behavior:"smooth"});};
-window.logout=async()=>{
-if(!confirm("Confirm logout from GJW+MIK?"))return;
-if(!confirm("Confirm again to leave your private world?"))return;
-if(unsubscribe)unsubscribe();
-accessPassed=false;
-sessionStorage.clear();
-document.getElementById("roomPin").value="";
-await signOut(auth);
-location.reload();
-};
+window.filterMessages=()=>renderMessages();
+window.toggleMenu=()=> $("menu").classList.toggle("open");
+window.closeMenu=()=> $("menu").classList.remove("open");
+window.focusComposer=()=>{window.closeMenu();$("message").focus();};
+window.openSettings=()=>{$("settings").classList.remove("hidden");$("menu").classList.remove("open");};
+window.closeSettings=()=> $("settings").classList.add("hidden");
+let installPrompt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;});
+window.installApp=async()=>{if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;}else toast("Use your browser menu and choose Install app or Add to Home Screen.");};
+window.logout=async()=>{if(!confirm("Log out of GJW+MIK?"))return;if(unsubscribe)unsubscribe();if(typingUnsubscribe)typingUnsubscribe();sessionStorage.clear();$("roomPin").value="";await signOut(auth);location.reload();};
+setInterval(()=>{if(auth.currentUser)renderMessages();},30000);
+if("serviceWorker"in navigator)registerServiceWorkers().catch(()=>{});
 </script>
 </body>
 </html>
