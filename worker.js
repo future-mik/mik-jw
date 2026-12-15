@@ -202,6 +202,7 @@ async function uploadMedia(request, env, uid) {
   });
 }
 
+
 async function downloadMedia(request, env, uid, mediaId) {
   if (!mediaId.startsWith("media/")) return json({ error: "Not found." }, 404);
 
@@ -210,13 +211,34 @@ async function downloadMedia(request, env, uid, mediaId) {
 
   const metadata = object.customMetadata || {};
 
-  if (metadata.owner !== uid) {
+  if (!MEMBERS.includes(uid) || !MEMBERS.includes(metadata.owner)) {
     return json({ error: "Access denied." }, 403);
   }
 
-  if (Date.now() >= Number(metadata.expiresAt)) {
+  const expiresAt = Number(metadata.expiresAt);
+  if (!expiresAt || Date.now() >= expiresAt) {
     await env.MEDIA.delete(mediaId);
     return json({ error: "This media has expired." }, 410);
+  }
+
+  if (!metadata.messageId) {
+    return json({ error: "Media reference missing." }, 404);
+  }
+
+  const accessToken = await googleAccessToken(env);
+  const messagePath = "privateRooms/" + ROOM + "/messages/" + metadata.messageId;
+  const messageResponse = await firestore(env, messagePath, accessToken);
+
+  if (!messageResponse.ok) {
+    return json({ error: "Associated message not found." }, 404);
+  }
+
+  const message = await messageResponse.json();
+  const sender = message.fields?.uid?.stringValue;
+  const storedMediaId = message.fields?.mediaId?.stringValue;
+
+  if (sender !== metadata.owner || storedMediaId !== mediaId) {
+    return json({ error: "Media ownership could not be verified." }, 403);
   }
 
   const headers = new Headers(cors);
@@ -226,7 +248,6 @@ async function downloadMedia(request, env, uid, mediaId) {
 
   return new Response(object.body, { headers });
 }
-
 async function sendNotification(request, env, uid) {
   const body = await request.json();
   const messageId = String(body.messageId || "");
@@ -314,11 +335,14 @@ async function cleanup(env) {
   let deleted = 0;
 
   for (let page = 0; page < 5; page++) {
-    const listing = await env.MEDIA.list({
-      prefix: "media/",
-      limit: 1000,
-      cursor
-    });
+  
+const listing = await env.MEDIA.list({
+  prefix: "media/",
+  limit: 1000,
+  cursor,
+  include: ["customMetadata"]
+});
+
 
     for (const item of listing.objects) {
       const metadata = item.customMetadata || {};
