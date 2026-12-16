@@ -9,7 +9,7 @@ const MEMBERS = [
 const APP_URL = "https://future-mik.github.io/mik-jw/";
 
 const cors = {
-  "Access-Control-Allow-Origin": APP_URL,
+  "Access-Control-Allow-Origin": "https://future-mik.github.io",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Authorization, Content-Type",
   "Vary": "Origin"
