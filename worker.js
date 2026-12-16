@@ -386,7 +386,7 @@ export default {
       }
 
       if (request.method === "GET" && url.pathname.startsWith("/media/")) {
-        const mediaId = decodeURIComponent(url.pathname.slice(1));
+        const mediaId = decodeURIComponent(url.pathname.slice("/media/".length));
         return await downloadMedia(request, env, uid, mediaId);
       }
 
