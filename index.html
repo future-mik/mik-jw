@@ -372,7 +372,7 @@ async function cleanupCall(updateRemote){
  if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
  if(remoteStream){remoteStream.getTracks().forEach(t=>t.stop());remoteStream=null;}
  hideCallScreen();$("incomingCall").classList.add("hidden");localIceQueue=[];remoteIceQueue=[];callDocReady=false;remoteDescriptionReady=false;
- if(updateRemote&&id){try{await updateDoc(callRef(id),{status:"ended",endedAt:serverTimestamp()});}catch(e){console.warn("End call update:",e);}}
+ if(updateRemote&&id){try{await updateDoc(callRef(id),{status:"ended",endedAt:serverTimestamp(),updatedAt:serverTimestamp()});}catch(e){console.warn("End call update:",e);}}
 }
 window.endCall=()=>cleanupCall(true);
 window.addEventListener("beforeunload",()=>{stopRingtone();stopWaveform();if(localStream)localStream.getTracks().forEach(t=>t.stop());if(peer)peer.close();});
