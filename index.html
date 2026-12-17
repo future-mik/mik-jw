@@ -206,8 +206,8 @@ async function workerFetch(path,options={}){if(!workerReady())throw Error("Cloud
 function showWorld(){ $("entry").classList.add("hidden");$("world").classList.remove("hidden");$("identity").textContent="Authenticated private account"; }
 function showEntry(){ $("world").classList.add("hidden");$("entry").classList.remove("hidden"); }
 onAuthStateChanged(auth,user=>{
- if(user&&MEMBERS.includes(user.uid)){showWorld();loadMessages();handleNotificationAction().catch(e=>console.warn("Notification action failed",e));registerServiceWorkers().catch(()=>{});}
- else{if(unsubscribe)unsubscribe();if(typingUnsubscribe)typingUnsubscribe();showEntry();}
+ if(user&&MEMBERS.includes(user.uid)){showWorld();loadMessages();listenForCalls();handleNotificationAction().catch(e=>console.warn("Notification action failed",e));registerServiceWorkers().catch(()=>{});}
+ else{if(unsubscribe)unsubscribe();if(typingUnsubscribe)typingUnsubscribe();if(incomingUnsub){incomingUnsub();incomingUnsub=null;}cleanupCall(false);showEntry();}
 });
 window.nextBirth=()=>{const year=Number($("birth").value);if(!Number.isInteger(year)||year<1900||year>new Date().getFullYear()){toast("Enter a valid birth year.");return;}sessionStorage.setItem("entryYear",String(year));$("birthPanel").classList.add("hidden");$("pinPanel").classList.remove("hidden");};
 window.nextPin=()=>{const pin=$("roomPin").value;if(!/^\d{6,}$/.test(pin)){toast("Enter your private PIN (at least 6 digits).");return;}sessionStorage.setItem("pendingRoomPin",pin);$("pinPanel").classList.add("hidden");$("loginPanel").classList.remove("hidden");};
@@ -263,6 +263,119 @@ async function uploadBlob(file,type){
 $("mediaInput").addEventListener("change",async e=>{const file=e.target.files?.[0];if(!file)return;const type=file.type.startsWith("image/")?"image":file.type.startsWith("video/")?"video":null;if(!type){toast("Choose an image or video.");return;}try{await uploadBlob(file,type);}catch(err){toast(err.message);$("uploadStatus").textContent="";$("progress").classList.add("hidden");}finally{e.target.value="";}});
 window.toggleRecording=async()=>{if(recorder&&recorder.state==="recording"){recorder.stop();$("recordBtn").textContent="🎙 Voice";return;}try{const stream=await navigator.mediaDevices.getUserMedia({audio:true});recordedChunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)recordedChunks.push(e.data);};recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const blob=new Blob(recordedChunks,{type:recorder.mimeType||"audio/webm"});if(blob.size){try{await uploadBlob(new File([blob],"voice-note.webm",{type:blob.type}),"audio");}catch(e){toast(e.message);}}};recorder.start();$("recordBtn").textContent="■ Stop recording";}catch(e){toast("Microphone unavailable or permission denied.");}};
 window.enableNotifications=async()=>{const status=$("notificationStatus");try{if(!auth.currentUser){status.textContent="Sign in before enabling notifications.";return;}if(!("Notification"in window)){status.textContent="This browser does not support notifications. Use Chrome on Android.";return;}if(!window.isSecureContext||!("serviceWorker"in navigator)){status.textContent="Secure connection or service-worker support is unavailable.";return;}if(Notification.permission==="denied"){status.textContent="Android has blocked notifications. Open Android Settings → Apps → Chrome → Notifications, allow notifications, then Chrome → Settings → Site settings → Notifications → future-mik.github.io → Allow. If using the installed app, also check App info → Notifications.";return;}if(!vapidReady()||!workerReady()){status.textContent="Notification configuration is incomplete.";return;}let permission=Notification.permission;if(permission!=="granted")permission=await Notification.requestPermission();if(permission!=="granted"){status.textContent="Permission was not granted. Check Android app and Chrome site notification settings, then retry.";return;}if(!(await isSupported())){status.textContent="This browser does not support Firebase web push. Try the latest Chrome.";return;}await navigator.serviceWorker.register("./service-worker.js");const sw=await navigator.serviceWorker.ready,messaging=getMessaging(firebaseApp),token=await getToken(messaging,{vapidKey:VAPID_PUBLIC_KEY,serviceWorkerRegistration:sw});if(!token)throw Error("Firebase did not return a device token.");await setDoc(doc(db,"privateRooms",ROOM_ID,"devices",auth.currentUser.uid),{tokens:arrayUnion(token),updatedAt:serverTimestamp()},{merge:true});await initForegroundMessaging();status.textContent="Notifications enabled and this device is registered.";toast("GJW+MIK notifications enabled.");}catch(e){status.textContent="Notification setup failed: "+e.message;console.error("Notification setup:",e);}};
+
+// GJW+MIK WEBRTC CALL ENGINE
+const callsRef=()=>collection(db,"privateRooms",ROOM_ID,"calls");
+const callRef=id=>doc(db,"privateRooms",ROOM_ID,"calls",id);
+const candidatesRef=(id,side)=>collection(db,"privateRooms",ROOM_ID,"calls",id,side+"Candidates");
+let activeCallId=null,incomingCallId=null,callSide=null,callType=null,peer=null,localStream=null,remoteStream=null,callDocUnsub=null,candidateUnsub=null,incomingUnsub=null,localIceQueue=[],remoteIceQueue=[],callDocReady=false,remoteDescriptionReady=false,callMuted=false,cameraEnabled=true,speakerEnabled=true,ringTimer=null,ringContext=null,waveContext=null,waveFrame=null,ringtone="pulse",seenCalls=new Set();
+
+function showCallScreen(status){$("callScreen").classList.remove("hidden");$("callStatus").textContent=status;}
+function hideCallScreen(){$("callScreen").classList.add("hidden");$("localVideo").srcObject=null;$("remoteVideo").srcObject=null;$("remoteAudio").srcObject=null;$("localVideo").style.display="none";$("remoteVideo").style.display="none";}
+function stopRingtone(){if(ringTimer)clearInterval(ringTimer);ringTimer=null;if(ringContext){ringContext.close().catch(()=>{});ringContext=null;}}
+function playRingtone(){stopRingtone();ringtone=localStorage.getItem("gjwRingtone")||"pulse";if(ringtone==="silent")return;try{ringContext=new AudioContext();const play=()=>{if(!ringContext||ringContext.state==="closed")return;const now=ringContext.currentTime;[0,ringtone==="retro"?.18:.0].forEach((delay,i)=>{const osc=ringContext.createOscillator(),gain=ringContext.createGain();osc.type=ringtone==="retro"?"square":"sine";osc.frequency.value=ringtone==="soft"?660:ringtone==="retro"?880:520+i*180;gain.gain.setValueAtTime(.0001,now+delay);gain.gain.exponentialRampToValueAtTime(.12,now+delay+.025);gain.gain.exponentialRampToValueAtTime(.0001,now+delay+.22);osc.connect(gain);gain.connect(ringContext.destination);osc.start(now+delay);osc.stop(now+delay+.24);});};play();ringTimer=setInterval(play,1600);}catch(e){console.warn("Ringtone unavailable",e);}}
+window.saveRingtone=()=>{localStorage.setItem("gjwRingtone",$("ringtoneChoice").value);ringtone=$("ringtoneChoice").value;toast("Ringtone preference saved.");};
+
+function stopWaveform(){if(waveFrame)cancelAnimationFrame(waveFrame);waveFrame=null;if(waveContext){waveContext.close().catch(()=>{});waveContext=null;}document.querySelectorAll("#waveform i").forEach(bar=>bar.style.height="8px");}
+function startWaveform(stream){stopWaveform();try{waveContext=new AudioContext();const source=waveContext.createMediaStreamSource(stream),analyser=waveContext.createAnalyser();analyser.fftSize=64;source.connect(analyser);const data=new Uint8Array(analyser.frequencyBinCount),bars=[...document.querySelectorAll("#waveform i")];const draw=()=>{analyser.getByteFrequencyData(data);bars.forEach((bar,i)=>bar.style.height=(8+Math.min(52,(data[i]||0)*.55))+"px");waveFrame=requestAnimationFrame(draw);};waveContext.resume().catch(()=>{});draw();}catch(e){console.warn("Waveform unavailable",e);}}
+
+function setupPeer(){
+ peer=new RTCPeerConnection({iceServers:[{urls:"stun:stun.l.google.com:19302"}]});
+ remoteStream=new MediaStream();
+ $("remoteAudio").srcObject=remoteStream;
+ $("remoteVideo").srcObject=remoteStream;
+ peer.ontrack=e=>{e.streams[0].getTracks().forEach(track=>{if(!remoteStream.getTracks().some(t=>t.id===track.id))remoteStream.addTrack(track);});$("remoteAudio").play().catch(()=>{});$("remoteVideo").play().catch(()=>{});startWaveform(remoteStream);};
+ peer.onicecandidate=e=>{if(!e.candidate||!activeCallId)return;const side=callSide==="caller"?"caller":"callee";const item={uid:auth.currentUser.uid,candidate:e.candidate.candidate,sdpMid:e.candidate.sdpMid,sdpMLineIndex:e.candidate.sdpMLineIndex,createdAt:serverTimestamp()};if(!callDocReady){localIceQueue.push(item);return;}addDoc(candidatesRef(activeCallId,side),item).catch(err=>console.error("ICE candidate write failed",err));};
+ peer.onconnectionstatechange=()=>{if(!peer)return;const state=peer.connectionState;$("callStatus").textContent=state==="connected"?"Connected":state==="connecting"?"Connecting…":state==="disconnected"?"Connection interrupted…":state==="failed"?"Connection failed — try again":"Call "+state; if(state==="failed")toast("Call connection failed. A TURN relay may be needed on this network.");};
+ localStream.getTracks().forEach(track=>peer.addTrack(track,localStream));
+}
+async function flushLocalIce(){callDocReady=true;for(const item of localIceQueue.splice(0))await addDoc(candidatesRef(activeCallId,callSide==="caller"?"caller":"callee"),item);}
+async function addRemoteCandidate(data){if(!peer||!data.candidate||data.uid===auth.currentUser.uid)return;const candidate=new RTCIceCandidate({candidate:data.candidate,sdpMid:data.sdpMid,sdpMLineIndex:data.sdpMLineIndex});if(!remoteDescriptionReady){remoteIceQueue.push(candidate);return;}try{await peer.addIceCandidate(candidate);}catch(e){console.warn("ICE candidate ignored",e);}}
+async function flushRemoteIce(){remoteDescriptionReady=true;for(const candidate of remoteIceQueue.splice(0)){try{await peer.addIceCandidate(candidate);}catch(e){console.warn("Queued ICE candidate ignored",e);}}}
+function listenCandidates(side){if(candidateUnsub)candidateUnsub();candidateUnsub=onSnapshot(candidatesRef(activeCallId,side),snap=>snap.docChanges().forEach(change=>{if(change.type==="added")addRemoteCandidate(change.doc.data());}),e=>console.warn("Candidate listener:",e));}
+
+function listenToActiveCall(){
+ if(callDocUnsub)callDocUnsub();
+ callDocUnsub=onSnapshot(callRef(activeCallId),async snap=>{
+  if(!snap.exists())return;
+  const data=snap.data();
+  if(data.status==="accepted"&&callSide==="caller"&&data.answerSdp&&!remoteDescriptionReady){try{await peer.setRemoteDescription(new RTCSessionDescription({type:data.answerType||"answer",sdp:data.answerSdp}));await flushRemoteIce();$("callStatus").textContent="Connected";}catch(e){console.error(e);toast("Could not establish the call.");}}
+  if(["rejected","cancelled","ended"].includes(data.status)){toast(data.status==="rejected"?"Call declined.":data.status==="cancelled"?"Call cancelled.":"Call ended.");cleanupCall(false);}
+ },e=>{console.error("Call listener:",e);toast("Call connection interrupted.");});
+}
+
+async function startCall(type){
+ if(activeCallId){toast("A call is already active.");return;}
+ if(!navigator.mediaDevices?.getUserMedia){toast("This browser does not support calls. Use HTTPS and a supported browser.");return;}
+ try{
+  callType=type;callSide="caller";localIceQueue=[];remoteIceQueue=[];callDocReady=false;remoteDescriptionReady=false;callMuted=false;cameraEnabled=true;speakerEnabled=true;
+  localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:type==="video"});
+  showCallScreen("Starting "+type+" call…");
+  if(type==="video"){$("localVideo").srcObject=localStream;$("localVideo").style.display="block";$("remoteVideo").style.display="block";}else{$("remoteVideo").style.display="none";}
+  $("muteCallBtn").textContent="MIC ON";$("cameraCallBtn").style.display=type==="video"?"inline-block":"none";
+  setupPeer();
+  const offer=await peer.createOffer();await peer.setLocalDescription(offer);
+  activeCallId=doc(callsRef()).id;
+  await setDoc(callRef(activeCallId),{callerId:auth.currentUser.uid,calleeId:otherUid(),callType:type,status:"ringing",offerSdp:offer.sdp,offerType:"offer",createdAt:serverTimestamp(),expiresAt:Timestamp.fromDate(new Date(Date.now()+120000))});
+  await flushLocalIce();listenToActiveCall();listenCandidates("callee");
+  $("callStatus").textContent="Calling…";
+ }catch(e){console.error("Start call:",e);toast("Could not start call: "+(e.message||"Check microphone and camera permissions."));await cleanupCall(false);}
+}
+window.startAudioCall=()=>startCall("audio");
+window.startVideoCall=()=>startCall("video");
+
+function listenForCalls(){
+ if(incomingUnsub)incomingUnsub();
+ const q=query(callsRef(),where("calleeId","==",auth.currentUser.uid));
+ incomingUnsub=onSnapshot(q,snap=>{
+  snap.docChanges().forEach(change=>{
+   const data=change.doc.data(),id=change.doc.id;
+   if(change.type==="removed"||data.status!=="ringing"||seenCalls.has(id)||activeCallId)return;
+   if(data.expiresAt?.toMillis&&data.expiresAt.toMillis()<Date.now())return;
+   seenCalls.add(id);incomingCallId=id;
+   $("incomingLabel").textContent=(data.callType==="video"?"Video":"Audio")+" call incoming…";
+   $("incomingCall").classList.remove("hidden");playRingtone();
+  });
+ },e=>console.error("Incoming call listener:",e));
+}
+window.answerIncomingCall=async()=>{
+ if(!incomingCallId)return;
+ const id=incomingCallId;
+ try{
+  stopRingtone();$("incomingCall").classList.add("hidden");
+  const snap=await getDoc(callRef(id));if(!snap.exists()||snap.data().status!=="ringing")throw Error("This call is no longer available.");
+  const data=snap.data();activeCallId=id;callSide="callee";callType=data.callType;localIceQueue=[];remoteIceQueue=[];callDocReady=true;remoteDescriptionReady=false;callMuted=false;cameraEnabled=true;speakerEnabled=true;
+  localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:callType==="video"});
+  showCallScreen("Answering…");if(callType==="video"){$("localVideo").srcObject=localStream;$("localVideo").style.display="block";$("remoteVideo").style.display="block";}else{$("remoteVideo").style.display="none";}
+  $("muteCallBtn").textContent="MIC ON";$("cameraCallBtn").style.display=callType==="video"?"inline-block":"none";
+  setupPeer();await peer.setRemoteDescription(new RTCSessionDescription({type:data.offerType||"offer",sdp:data.offerSdp}));await flushRemoteIce();
+  listenCandidates("caller");
+  const answer=await peer.createAnswer();await peer.setLocalDescription(answer);
+  await updateDoc(callRef(id),{status:"accepted",answerSdp:answer.sdp,answerType:"answer",updatedAt:serverTimestamp()});
+  await flushLocalIce();listenToActiveCall();$("callStatus").textContent="Connected";
+ }catch(e){console.error("Answer call:",e);toast("Could not answer: "+e.message);if(activeCallId)await cleanupCall(true);else{$("incomingCall").classList.add("hidden");incomingCallId=null;}}
+};
+window.rejectIncomingCall=async()=>{
+ if(!incomingCallId)return;
+ const id=incomingCallId;stopRingtone();$("incomingCall").classList.add("hidden");incomingCallId=null;
+ try{await updateDoc(callRef(id),{status:"rejected",updatedAt:serverTimestamp()});}catch(e){console.warn("Decline call:",e);}
+};
+
+window.toggleCallMute=()=>{if(!localStream)return;callMuted=!callMuted;localStream.getAudioTracks().forEach(t=>t.enabled=!callMuted);$("muteCallBtn").textContent=callMuted?"MIC MUTED":"MIC ON";};
+window.toggleCallCamera=()=>{if(!localStream)return;cameraEnabled=!cameraEnabled;localStream.getVideoTracks().forEach(t=>t.enabled=cameraEnabled);$("cameraCallBtn").textContent=cameraEnabled?"CAMERA ON":"CAMERA OFF";};
+window.toggleCallSpeaker=()=>{speakerEnabled=!speakerEnabled;$("remoteAudio").muted=!speakerEnabled;$("remoteVideo").muted=!speakerEnabled;toast(speakerEnabled?"Call audio on":"Call audio muted");};
+
+async function cleanupCall(updateRemote){
+ const id=activeCallId;activeCallId=null;incomingCallId=null;stopRingtone();stopWaveform();
+ if(callDocUnsub){callDocUnsub();callDocUnsub=null;}if(candidateUnsub){candidateUnsub();candidateUnsub=null;}
+ if(peer){peer.ontrack=null;peer.onicecandidate=null;peer.close();peer=null;}
+ if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null;}
+ if(remoteStream){remoteStream.getTracks().forEach(t=>t.stop());remoteStream=null;}
+ hideCallScreen();$("incomingCall").classList.add("hidden");localIceQueue=[];remoteIceQueue=[];callDocReady=false;remoteDescriptionReady=false;
+ if(updateRemote&&id){try{await updateDoc(callRef(id),{status:"ended",endedAt:serverTimestamp()});}catch(e){console.warn("End call update:",e);}}
+}
+window.endCall=()=>cleanupCall(true);
+window.addEventListener("beforeunload",()=>{stopRingtone();stopWaveform();if(localStream)localStream.getTracks().forEach(t=>t.stop());if(peer)peer.close();});
 window.filterMessages=()=>renderMessages();
 window.toggleMenu=()=> $("menu").classList.toggle("open");
 window.closeMenu=()=> $("menu").classList.remove("open");
